@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Рамка — журнал пасеки (прототип)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#EADFC6;
+    --paper-2:#E2D5B6;
+    --card:#F3EAD4;
+    --ink:#2B2417;
+    --ink-soft:#6B6047;
+    --honey:#DD9B22;
+    --brood:#C16A2B;
+    --wax:#ECDCAC;
+    --other:#E7B549;
+    --sage:#5F7048;
+    --rust:#A2442A;
+    --line:rgba(43,36,23,.16);
+    --line-soft:rgba(43,36,23,.09);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    min-height:100vh;display:flex;flex-direction:column;align-items:center;
+    justify-content:center;gap:16px;padding:34px 14px;
+    font-family:'Inter',sans-serif;
+    background:
+      repeating-linear-gradient(0deg, transparent 0 27px, rgba(43,36,23,.025) 27px 28px),
+      radial-gradient(circle at 20% 12%, #3a3322 0, #221d12 60%);
+  }
+  .stage{display:flex;flex-direction:column;align-items:center;gap:14px;width:100%;}
+  .stage-caption{max-width:350px;text-align:center;color:rgba(234,223,198,.5);font-size:12.5px;line-height:1.5;margin:0;}
+
+  .phone{
+    position:relative;width:min(390px,92vw);height:min(810px,87vh);
+    border-radius:40px;overflow:hidden;display:flex;flex-direction:column;
+    background:var(--paper);color:var(--ink);
+    box-shadow:0 30px 70px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,.18);
+  }
+
+  .status-bar{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:15px 26px 6px;font-family:'JetBrains Mono',monospace;
+    font-size:12px;color:var(--ink);opacity:.7;flex:none;
+  }
+
+  .screens{position:relative;flex:1;overflow:hidden;}
+  .screen{
+    position:absolute;inset:0;padding:12px 22px 16px;overflow-y:auto;
+    opacity:0;transform:translateY(6px);pointer-events:none;
+    transition:opacity .24s ease, transform .24s ease;
+  }
+  .screen.active{opacity:1;transform:none;pointer-events:auto;}
+  .screen::-webkit-scrollbar{width:0;}
+
+  .tabbar{display:flex;justify-content:space-around;align-items:center;
+    padding:9px 6px 16px;border-top:1px solid var(--line);flex:none;background:var(--paper-2);}
+  .tabbar.hidden{display:none;}
+  .tab-btn{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:none;
+    color:var(--ink);opacity:.45;font-family:'Inter';font-size:10.5px;cursor:pointer;padding:3px 10px;}
+  .tab-btn.active{opacity:1;}
+  .tab-btn svg{width:20px;height:20px;}
+
+  .eyebrow{display:block;font-family:'JetBrains Mono',monospace;font-size:10px;
+    text-transform:uppercase;letter-spacing:1.5px;color:var(--ink-soft);margin-bottom:6px;}
+  .muted{color:var(--ink-soft);}
+  .small{font-size:13px;line-height:1.45;}
+  .tiny{font-size:11px;line-height:1.5;}
+
+  .ap-head{display:flex;justify-content:space-between;align-items:flex-start;margin:4px 0 16px;}
+  .ap-selector{display:flex;align-items:center;gap:7px;cursor:pointer;}
+  .ap-name{font-family:'Spectral',serif;font-weight:600;font-size:23px;line-height:1.1;}
+  .ap-geo{font-family:'JetBrains Mono';font-size:10.5px;color:var(--ink-soft);margin-top:3px;display:flex;align-items:center;gap:4px;}
+  .ap-caret{font-size:13px;color:var(--ink-soft);}
+  .ap-count{text-align:right;font-family:'JetBrains Mono';font-size:11px;color:var(--ink-soft);line-height:1.4;}
+  .ap-count b{font-family:'Spectral';font-size:22px;color:var(--ink);font-weight:600;display:block;}
+
+  .hive-card{background:var(--card);border:1px solid var(--line-soft);border-radius:16px;
+    padding:14px 15px;margin-bottom:11px;cursor:pointer;transition:transform .12s ease;}
+  .hive-card:active{transform:scale(.985);}
+  .hc-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3px;}
+  .hc-name{font-family:'Spectral';font-weight:600;font-size:17px;}
+  .hc-trend{font-family:'JetBrains Mono';font-size:11px;display:flex;align-items:center;gap:4px;}
+  .hc-trend.up{color:var(--sage);}
+  .hc-trend.down{color:var(--rust);}
+  .hc-trend.flat{color:var(--ink-soft);}
+  .hc-queen{font-size:12px;color:var(--ink-soft);margin-bottom:11px;}
+  .hc-bottom{display:flex;align-items:center;gap:12px;}
+  .hc-frames{font-family:'JetBrains Mono';font-weight:700;font-size:15px;white-space:nowrap;}
+  .hc-frames span{font-weight:500;font-size:11px;color:var(--ink-soft);}
+
+  .comp-bar{display:flex;height:13px;border-radius:4px;overflow:hidden;flex:1;
+    background:rgba(43,36,23,.07);box-shadow:inset 0 0 0 1px var(--line-soft);}
+  .seg{height:100%;}
+  .seg.brood{background:var(--brood);}
+  .seg.wax{background:var(--wax);}
+  .seg.other{background:var(--other);}
+
+  .legend{display:flex;gap:14px;margin:14px 2px 2px;flex-wrap:wrap;}
+  .legend span{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--ink-soft);}
+  .dot{width:10px;height:10px;border-radius:3px;}
+  .dot.brood{background:var(--brood);}
+  .dot.wax{background:var(--wax);box-shadow:inset 0 0 0 1px var(--line);}
+  .dot.other{background:var(--other);}
+
+  .back-btn{background:none;border:none;color:inherit;font-size:19px;cursor:pointer;padding:2px 8px 2px 0;}
+  .det-head{display:flex;align-items:center;margin:2px 0 14px;}
+  .det-title{font-family:'Spectral';font-weight:600;font-size:21px;}
+
+  .queen-strip{display:flex;gap:10px;margin-bottom:16px;}
+  .queen-cell{flex:1;background:var(--card);border:1px solid var(--line-soft);border-radius:12px;padding:11px 12px;}
+  .queen-cell .eyebrow{margin-bottom:4px;}
+  .queen-val{font-family:'Spectral';font-weight:600;font-size:16px;}
+  .queen-val small{font-size:11px;color:var(--ink-soft);font-family:'Inter';font-weight:400;}
+
+  .big-frames{background:var(--card);border:1px solid var(--line-soft);border-radius:16px;padding:16px;margin-bottom:16px;}
+  .bf-row{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:11px;}
+  .bf-num{font-family:'Spectral';font-weight:700;font-size:42px;line-height:.9;}
+  .bf-num span{font-size:15px;font-weight:500;color:var(--ink-soft);}
+  .bf-delta{font-family:'JetBrains Mono';font-size:12px;padding:4px 9px;border-radius:999px;}
+  .bf-delta.up{background:rgba(95,112,72,.15);color:var(--sage);}
+  .bf-delta.down{background:rgba(162,68,42,.13);color:var(--rust);}
+  .bf-delta.flat{background:rgba(43,36,23,.07);color:var(--ink-soft);}
+  .bf-breakdown{display:flex;gap:16px;margin-top:11px;font-family:'JetBrains Mono';font-size:12px;}
+  .bf-breakdown b{font-weight:700;}
+
+  .log-line{display:flex;gap:12px;padding:11px 2px;border-bottom:1px dashed var(--line);}
+  .log-date{font-family:'JetBrains Mono';font-size:11px;color:var(--ink-soft);width:52px;flex:none;padding-top:2px;}
+  .log-body{flex:1;}
+  .log-main{font-family:'JetBrains Mono';font-size:13.5px;font-weight:700;}
+  .log-main .d-up{color:var(--sage);}
+  .log-main .d-down{color:var(--rust);}
+  .log-main .d-flat{color:var(--ink-soft);}
+  .log-sub{font-size:11.5px;color:var(--ink-soft);margin-top:2px;}
+
+  .btn{width:100%;padding:15px;border-radius:13px;border:none;font-family:'Inter';
+    font-weight:600;font-size:14.5px;cursor:pointer;margin-top:12px;transition:transform .12s ease;}
+  .btn:active{transform:scale(.98);}
+  .btn-primary{background:var(--honey);color:#2B2417;}
+  .btn-ghost{background:transparent;border:1px solid var(--line);color:inherit;}
+
+  .harvest-mini{margin:18px 0 4px;}
+  .hm-row{display:flex;justify-content:space-between;padding:9px 2px;border-bottom:1px solid var(--line-soft);font-size:13px;}
+  .hm-row b{font-family:'JetBrains Mono';}
+
+  .entry-was{background:var(--card);border:1px solid var(--line-soft);border-radius:13px;
+    padding:13px 15px;margin-bottom:8px;}
+  .entry-was .eyebrow{margin-bottom:5px;}
+  .entry-was-val{font-family:'JetBrains Mono';font-size:15px;font-weight:700;}
+  .entry-was-val span{font-weight:500;font-size:12px;color:var(--ink-soft);}
+
+  .stepper-row{display:flex;justify-content:space-between;align-items:center;
+    padding:14px 2px;border-bottom:1px solid var(--line-soft);}
+  .sr-label{font-size:14px;}
+  .sr-label small{display:block;font-size:11px;color:var(--ink-soft);margin-top:1px;}
+  .stepper{display:flex;align-items:center;gap:12px;}
+  .step-btn{width:38px;height:38px;border-radius:10px;background:var(--paper-2);
+    border:1px solid var(--line);color:var(--ink);font-family:'JetBrains Mono';font-size:18px;cursor:pointer;}
+  .step-val{font-family:'JetBrains Mono';font-weight:700;font-size:18px;width:26px;text-align:center;}
+
+  .entry-result{background:var(--card);border:1px solid var(--line-soft);border-radius:13px;
+    padding:14px 15px;margin-top:16px;}
+  .er-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px;}
+  .er-total{font-family:'Spectral';font-weight:700;font-size:30px;}
+  .er-total span{font-size:14px;font-weight:500;color:var(--ink-soft);}
+  .er-delta{font-family:'JetBrains Mono';font-size:13px;padding:4px 10px;border-radius:999px;}
+  .er-delta.up{background:rgba(95,112,72,.15);color:var(--sage);}
+  .er-delta.down{background:rgba(162,68,42,.13);color:var(--rust);}
+  .er-delta.flat{background:rgba(43,36,23,.07);color:var(--ink-soft);}
+  .er-short{font-family:'JetBrains Mono';font-size:12.5px;color:var(--ink-soft);margin-top:2px;}
+
+  .screen-title{font-family:'Spectral';font-weight:700;font-size:22px;margin:4px 0 4px;}
+  .sub-note{font-size:12.5px;color:var(--ink-soft);margin:0 0 18px;}
+
+  .rank-row{margin-bottom:15px;}
+  .rk-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;}
+  .rk-name{font-family:'Spectral';font-weight:600;font-size:15px;}
+  .rk-name small{font-family:'Inter';font-weight:400;font-size:11px;color:var(--ink-soft);margin-left:6px;}
+  .rk-val{font-family:'JetBrains Mono';font-size:13px;font-weight:700;}
+  .rk-bar{height:9px;background:rgba(43,36,23,.08);border-radius:999px;overflow:hidden;}
+  .rk-fill{height:100%;background:var(--honey);border-radius:999px;}
+  .rk-sub{font-family:'JetBrains Mono';font-size:10.5px;color:var(--ink-soft);margin-top:4px;}
+
+  .map-wrap{position:relative;width:100%;height:300px;border-radius:16px;overflow:hidden;
+    border:1px solid var(--line);margin-bottom:16px;}
+  .map-pin{position:absolute;transform:translate(-50%,-100%);cursor:pointer;text-align:center;}
+  .pin-dot{width:0;height:0;}
+  .pin-head{background:var(--rust);color:#fff;font-family:'JetBrains Mono';font-size:10px;
+    padding:4px 8px;border-radius:8px;white-space:nowrap;box-shadow:0 4px 10px rgba(0,0,0,.25);position:relative;}
+  .pin-head::after{content:'';position:absolute;bottom:-5px;left:50%;transform:translateX(-50%);
+    border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid var(--rust);}
+  .map-card{background:var(--card);border:1px solid var(--line-soft);border-radius:13px;
+    padding:13px 14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;}
+  .mc-name{font-family:'Spectral';font-weight:600;font-size:15px;}
+  .mc-geo{font-family:'JetBrains Mono';font-size:10.5px;color:var(--ink-soft);margin-top:3px;}
+  .mc-count{font-family:'JetBrains Mono';font-size:11px;color:var(--ink-soft);text-align:right;}
+
+  .disclaimer{margin-top:18px;}
+  .toast{position:absolute;left:50%;bottom:88px;transform:translateX(-50%) translateY(20px);
+    background:var(--ink);color:var(--paper);font-size:12.5px;padding:9px 16px;border-radius:999px;
+    opacity:0;transition:all .3s ease;pointer-events:none;white-space:nowrap;}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="phone" id="phone">
+    <div class="status-bar"><span class="status-clock">07:40</span><span>● ● ●</span></div>
+
+    <div class="screens">
+
+      <!-- ПАСЕКА / список ульев -->
+      <section id="hives" class="screen active">
+        <div class="ap-head">
+          <div class="ap-selector" onclick="goMap()">
+            <div>
+              <div class="ap-name" id="ap-name">Пасека «Лесная»</div>
+              <div class="ap-geo"><span>◉</span><span id="ap-geo">53.901, 27.498</span></div>
+            </div>
+            <span class="ap-caret">▾</span>
+          </div>
+          <div class="ap-count"><b id="ap-hivecount">4</b>семьи</div>
+        </div>
+        <div id="hive-list"></div>
+        <div class="legend">
+          <span><i class="dot brood"></i>расплод</span>
+          <span><i class="dot other"></i>кормовые</span>
+          <span><i class="dot wax"></i>вощина</span>
+        </div>
+        <p class="muted tiny disclaimer">Прототип интерфейса. Данные демонстрационные, геолокация и сохранение не подключены к реальным сервисам.</p>
+      </section>
+
+      <!-- КАРТОЧКА СЕМЬИ -->
+      <section id="hive" class="screen">
+        <div class="det-head">
+          <button class="back-btn" onclick="goHives()">←</button>
+          <span class="det-title" id="det-title">Улей №1</span>
+        </div>
+
+        <div class="queen-strip">
+          <div class="queen-cell">
+            <span class="eyebrow">матка</span>
+            <div class="queen-val" id="det-queen-year">2024 <small id="det-queen-age">· 2 года</small></div>
+          </div>
+          <div class="queen-cell">
+            <span class="eyebrow">порода</span>
+            <div class="queen-val" id="det-breed">Карника</div>
+          </div>
+        </div>
+
+        <div class="big-frames">
+          <div class="bf-row">
+            <div class="bf-num" id="det-total">12 <span>рамок</span></div>
+            <div class="bf-delta up" id="det-delta">+3</div>
+          </div>
+          <div class="comp-bar" id="det-bar"></div>
+          <div class="bf-breakdown" id="det-breakdown"></div>
+        </div>
+
+        <span class="eyebrow">журнал осмотров</span>
+        <div id="log-list"></div>
+
+        <div class="harvest-mini">
+          <span class="eyebrow">взято за сезон</span>
+          <div id="harvest-list"></div>
+        </div>
+
+        <button class="btn btn-primary" onclick="goEntry()">+ Новый осмотр</button>
+      </section>
+
+      <!-- НОВЫЙ ОСМОТР -->
+      <section id="entry" class="screen">
+        <div class="det-head">
+          <button class="back-btn" onclick="goHive(currentHive)">←</button>
+          <span class="det-title">Осмотр · <span id="entry-hive-name">Улей №1</span></span>
+        </div>
+
+        <div class="entry-was">
+          <span class="eyebrow">было на прошлом осмотре</span>
+          <div class="entry-was-val" id="entry-was">12 рамок <span>· 6Р 2В</span></div>
+        </div>
+        <p class="muted tiny" style="margin:6px 2px 14px;">Поставь, сколько рамок в семье сейчас — приложение само посчитает прибавку.</p>
+
+        <div class="stepper-row">
+          <div class="sr-label">Всего рамок</div>
+          <div class="stepper">
+            <button class="step-btn" onclick="stepEntry('total',-1)">−</button>
+            <span class="step-val" id="step-total">12</span>
+            <button class="step-btn" onclick="stepEntry('total',1)">+</button>
+          </div>
+        </div>
+        <div class="stepper-row">
+          <div class="sr-label">Расплодных <small>Р</small></div>
+          <div class="stepper">
+            <button class="step-btn" onclick="stepEntry('brood',-1)">−</button>
+            <span class="step-val" id="step-brood">6</span>
+            <button class="step-btn" onclick="stepEntry('brood',1)">+</button>
+          </div>
+        </div>
+        <div class="stepper-row">
+          <div class="sr-label">Вощина <small>В</small></div>
+          <div class="stepper">
+            <button class="step-btn" onclick="stepEntry('wax',-1)">−</button>
+            <span class="step-val" id="step-wax">2</span>
+            <button class="step-btn" onclick="stepEntry('wax',1)">+</button>
+          </div>
+        </div>
+
+        <div class="entry-result">
+          <div class="er-top">
+            <div class="er-total" id="er-total">12 <span>рамок</span></div>
+            <div class="er-delta flat" id="er-delta">±0</div>
+          </div>
+          <div class="comp-bar" id="er-bar"></div>
+          <div class="er-short" id="er-short">6 расплода · 4 кормовых · 2 вощины</div>
+        </div>
+
+        <button class="btn btn-primary" onclick="saveEntry()">Записать осмотр</button>
+      </section>
+
+      <!-- СВОДКА / производительность -->
+      <section id="summary" class="screen">
+        <p class="screen-title">Производительность</p>
+        <p class="sub-note">Семьи пасеки «Лесная» по взятку за сезон. Видно, кто реально работает, а кто только числится.</p>
+        <span class="eyebrow">мёд за сезон</span>
+        <div id="rank-honey" style="margin-top:10px;"></div>
+        <span class="eyebrow" style="margin-top:22px;">пыльца за сезон</span>
+        <div id="rank-pollen" style="margin-top:10px;"></div>
+        <p class="muted tiny disclaimer">Цифры демонстрационные.</p>
+      </section>
+
+      <!-- КАРТА ПАСЕК -->
+      <section id="map" class="screen">
+        <p class="screen-title">Пасеки</p>
+        <p class="sub-note">Где какая пасека стоит. Удобно, когда возишь семьи на разные взятки.</p>
+        <div class="map-wrap" id="map-wrap">
+          <svg width="100%" height="100%" viewBox="0 0 340 300" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;">
+            <rect width="340" height="300" fill="#cdb98a"/>
+            <path d="M0 200 Q80 150 170 185 T340 165 V300 H0 Z" fill="#bca878"/>
+            <path d="M0 250 Q90 220 180 245 T340 235 V300 H0 Z" fill="#a8c089" opacity=".55"/>
+            <circle cx="60" cy="70" r="34" fill="#9bb277" opacity=".5"/>
+            <circle cx="95" cy="95" r="26" fill="#9bb277" opacity=".5"/>
+            <circle cx="250" cy="60" r="30" fill="#9bb277" opacity=".45"/>
+            <path d="M-10 130 Q120 110 200 140 T360 120" stroke="#e0d3a8" stroke-width="7" fill="none" opacity=".7"/>
+          </svg>
+          <div class="map-pin" style="left:28%;top:55%;" onclick="selectApiary(0)">
+            <div class="pin-head">Лесная · 4</div>
+          </div>
+          <div class="map-pin" style="left:72%;top:38%;" onclick="selectApiary(1)">
+            <div class="pin-head">Луговая · 2</div>
+          </div>
+        </div>
+        <div id="apiary-cards"></div>
+        <p class="muted tiny disclaimer">Карта схематична — в рабочей версии здесь будет настоящая карта с GPS-метками.</p>
+      </section>
+
+    </div>
+
+    <nav class="tabbar" id="tabbar">
+      <button class="tab-btn active" data-tab="hives" onclick="goHives()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="16" rx="1.5"/><path d="M5 9h14M5 13h14M5 17h14"/></svg>
+        <span>Пасека</span>
+      </button>
+      <button class="tab-btn" data-tab="summary" onclick="goSummary()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19V5"/><path d="M5 19h14"/><rect x="8" y="11" width="3" height="5"/><rect x="13" y="7" width="3" height="9"/></svg>
+        <span>Сводка</span>
+      </button>
+      <button class="tab-btn" data-tab="map" onclick="goMap()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.5 7-12a7 7 0 0 0-14 0c0 5.5 7 12 7 12Z"/><circle cx="12" cy="9" r="2.4"/></svg>
+        <span>Карта</span>
+      </button>
+    </nav>
+
+    <div class="toast" id="toast">Осмотр записан</div>
+  </div>
+
+  <p class="stage-caption">Журнал пасеки «Рамка» — прототип. В центре: карточка семьи и быстрый ввод осмотра в рамочной нотации с автоподсчётом прибавки. Покажите пчеловоду — совпадает ли это с тем, как он считает на самом деле.</p>
+</div>
+
+<script>
+  const MAXBAR = 16;
+  const monthsShort = ['янв','фев','мар','апр','мая','июн','июл','авг','сен','окт','ноя','дек'];
+
+  const apiaries = [
+    {
+      name:'Пасека «Лесная»', geo:'53.901, 27.498',
+      hives:[
+        {name:'Улей №1', queenYear:2024, breed:'Карника',
+          log:[
+            {d:'12 апр', total:5, brood:2, wax:1},
+            {d:'28 апр', total:7, brood:3, wax:2},
+            {d:'12 мая', total:9, brood:4, wax:2},
+            {d:'25 мая', total:12, brood:6, wax:2}
+          ],
+          harvest:[{m:'Май', honey:0, pollen:1.2}]},
+        {name:'Улей №2', queenYear:2023, breed:'Карпатка',
+          log:[
+            {d:'12 апр', total:6, brood:3, wax:1},
+            {d:'28 апр', total:7, brood:3, wax:1},
+            {d:'12 мая', total:8, brood:4, wax:1},
+            {d:'25 мая', total:8, brood:4, wax:0}
+          ],
+          harvest:[{m:'Май', honey:0, pollen:0.8}]},
+        {name:'Улей №3', queenYear:2025, breed:'Бакфаст',
+          log:[
+            {d:'12 апр', total:4, brood:2, wax:1},
+            {d:'28 апр', total:7, brood:4, wax:2},
+            {d:'12 мая', total:11, brood:6, wax:2},
+            {d:'25 мая', total:14, brood:8, wax:2}
+          ],
+          harvest:[{m:'Май', honey:0, pollen:1.6}]},
+        {name:'Улей №4', queenYear:2022, breed:'Среднерусская',
+          log:[
+            {d:'12 апр', total:6, brood:3, wax:1},
+            {d:'28 апр', total:6, brood:2, wax:1},
+            {d:'12 мая', total:5, brood:2, wax:0},
+            {d:'25 мая', total:5, brood:1, wax:0}
+          ],
+          harvest:[{m:'Май', honey:0, pollen:0.4}]}
+      ]
+    },
+    {
+      name:'Пасека «Луговая»', geo:'53.842, 27.701',
+      hives:[
+        {name:'Улей №1', queenYear:2024, breed:'Итальянка',
+          log:[{d:'14 мая', total:8, brood:4, wax:1},{d:'27 мая', total:11, brood:6, wax:2}],
+          harvest:[{m:'Май', honey:0, pollen:1.0}]},
+        {name:'Улей №2', queenYear:2023, breed:'Карника',
+          log:[{d:'14 мая', total:9, brood:5, wax:1},{d:'27 мая', total:10, brood:5, wax:1}],
+          harvest:[{m:'Май', honey:0, pollen:0.9}]}
+      ]
+    }
+  ];
+
+  let currentApiary = 0;
+  let currentHive = 0;
+  let draft = {total:0, brood:0, wax:0};
+
+  const $ = s=>document.querySelector(s);
+  const $$ = s=>document.querySelectorAll(s);
+
+  function showScreen(id, tab){
+    $$('.screen').forEach(s=>s.classList.remove('active'));
+    $('#'+id).classList.add('active');
+    const tb=$('#tabbar');
+    if(tab){ tb.classList.remove('hidden'); $$('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab)); }
+    else { tb.classList.add('hidden'); }
+    $('.screens').scrollTop=0;
+    const sc=$('#'+id); if(sc) sc.scrollTop=0;
+  }
+
+  function compBar(total, brood, wax){
+    const other = Math.max(0, total-brood-wax);
+    const unit = 100/MAXBAR;
+    return '<div class="seg brood" style="width:'+(brood*unit)+'%"></div>'+
+           '<div class="seg other" style="width:'+(other*unit)+'%"></div>'+
+           '<div class="seg wax" style="width:'+(wax*unit)+'%"></div>';
+  }
+
+  function trendOf(log){
+    if(log.length<2) return {dir:'flat', delta:0};
+    const d = log[log.length-1].total - log[log.length-2].total;
+    return {dir: d>0?'up':(d<0?'down':'flat'), delta:d};
+  }
+  function arrow(dir){ return dir==='up'?'▲':(dir==='down'?'▼':'—'); }
+  function trendWord(dir){ return dir==='up'?'растёт':(dir==='down'?'слабеет':'ровно'); }
+  function queenAge(year){
+    const a = 2026-year;
+    const w = a===0?'этот год':(a===1?'1 год':(a<5?a+' года':a+' лет'));
+    return '· '+w;
+  }
+
+  function renderHives(){
+    const ap = apiaries[currentApiary];
+    $('#ap-name').textContent = ap.name;
+    $('#ap-geo').textContent = ap.geo;
+    $('#ap-hivecount').textContent = ap.hives.length;
+    const list = $('#hive-list'); list.innerHTML='';
+    ap.hives.forEach((h,i)=>{
+      const cur = h.log[h.log.length-1];
+      const t = trendOf(h.log);
+      const other = cur.total-cur.brood-cur.wax;
+      const card = document.createElement('div');
+      card.className='hive-card';
+      card.onclick=()=>goHive(i);
+      card.innerHTML =
+        '<div class="hc-top"><span class="hc-name">'+h.name+'</span>'+
+        '<span class="hc-trend '+t.dir+'">'+arrow(t.dir)+' '+trendWord(t.dir)+'</span></div>'+
+        '<div class="hc-queen">матка '+h.queenYear+' '+queenAge(h.queenYear)+' · '+h.breed+'</div>'+
+        '<div class="hc-bottom"><span class="hc-frames">'+cur.total+'<span> рам.</span></span>'+
+        '<div class="comp-bar">'+compBar(cur.total,cur.brood,cur.wax)+'</div></div>';
+      list.appendChild(card);
+    });
+  }
+
+  function goHives(){ renderHives(); showScreen('hives','hives'); }
+
+  function goHive(i){
+    currentHive=i;
+    const h = apiaries[currentApiary].hives[i];
+    const cur = h.log[h.log.length-1];
+    const t = trendOf(h.log);
+    const other = cur.total-cur.brood-cur.wax;
+    $('#det-title').textContent = h.name;
+    $('#det-queen-year').innerHTML = h.queenYear+' <small>'+queenAge(h.queenYear)+'</small>';
+    $('#det-breed').textContent = h.breed;
+    $('#det-total').innerHTML = cur.total+' <span>рамок</span>';
+    const dEl = $('#det-delta');
+    dEl.className = 'bf-delta '+t.dir;
+    dEl.textContent = t.delta>0?'+'+t.delta:(t.delta<0?t.delta:'±0');
+    $('#det-bar').innerHTML = compBar(cur.total,cur.brood,cur.wax);
+    $('#det-breakdown').innerHTML =
+      '<span><b>'+cur.brood+'</b> расплод</span><span><b>'+other+'</b> кормовых</span><span><b>'+cur.wax+'</b> вощина</span>';
+
+    const ll = $('#log-list'); ll.innerHTML='';
+    for(let k=h.log.length-1;k>=0;k--){
+      const e=h.log[k];
+      const prev = k>0?h.log[k-1].total:null;
+      const delta = prev===null? null : e.total-prev;
+      const oth = e.total-e.brood-e.wax;
+      let dStr='';
+      if(delta===null){ dStr='<span class="d-flat">старт</span>'; }
+      else if(delta>0){ dStr='<span class="d-up">+'+delta+'</span>'; }
+      else if(delta<0){ dStr='<span class="d-down">'+delta+'</span>'; }
+      else { dStr='<span class="d-flat">±0</span>'; }
+      const row=document.createElement('div');
+      row.className='log-line';
+      row.innerHTML =
+        '<div class="log-date">'+e.d+'</div>'+
+        '<div class="log-body"><div class="log-main">'+e.total+' рам. '+dStr+'</div>'+
+        '<div class="log-sub">'+e.brood+'Р · '+oth+' кормовых · '+e.wax+'В</div></div>';
+      ll.appendChild(row);
+    }
+
+    const hl = $('#harvest-list'); hl.innerHTML='';
+    h.harvest.forEach(x=>{
+      const row=document.createElement('div');
+      row.className='hm-row';
+      row.innerHTML='<span>'+x.m+'</span><b>'+(x.honey>0?x.honey+' кг мёда · ':'')+x.pollen+' кг пыльцы</b>';
+      hl.appendChild(row);
+    });
+    showScreen('hive',null);
+  }
+
+  function goEntry(){
+    const h = apiaries[currentApiary].hives[currentHive];
+    const cur = h.log[h.log.length-1];
+    draft = {total:cur.total, brood:cur.brood, wax:cur.wax};
+    $('#entry-hive-name').textContent = h.name;
+    const oth = cur.total-cur.brood-cur.wax;
+    $('#entry-was').innerHTML = cur.total+' рамок <span>· '+cur.brood+'Р '+cur.wax+'В</span>';
+    renderEntry();
+    showScreen('entry',null);
+  }
+
+  function stepEntry(key, dir){
+    draft[key]=Math.max(0, draft[key]+dir);
+    if(key==='total'){ draft.total=Math.max(draft.total, draft.brood+draft.wax); }
+    if(draft.brood+draft.wax>draft.total){ draft.total=draft.brood+draft.wax; }
+    renderEntry();
+  }
+
+  function renderEntry(){
+    $('#step-total').textContent=draft.total;
+    $('#step-brood').textContent=draft.brood;
+    $('#step-wax').textContent=draft.wax;
+    const h = apiaries[currentApiary].hives[currentHive];
+    const was = h.log[h.log.length-1].total;
+    const delta = draft.total-was;
+    const dEl=$('#er-delta');
+    dEl.className='er-delta '+(delta>0?'up':(delta<0?'down':'flat'));
+    dEl.textContent = delta>0?'+'+delta:(delta<0?delta:'±0');
+    $('#er-total').innerHTML = draft.total+' <span>рамок</span>';
+    $('#er-bar').innerHTML = compBar(draft.total,draft.brood,draft.wax);
+    const oth = draft.total-draft.brood-draft.wax;
+    $('#er-short').textContent = draft.brood+' расплода · '+oth+' кормовых · '+draft.wax+' вощины';
+  }
+
+  function saveEntry(){
+    const h = apiaries[currentApiary].hives[currentHive];
+    const now = new Date();
+    const label = now.getDate()+' '+monthsShort[now.getMonth()];
+    h.log.push({d:label, total:draft.total, brood:draft.brood, wax:draft.wax});
+    showToast('Осмотр записан');
+    goHive(currentHive);
+  }
+
+  function showToast(msg){
+    const t=$('#toast'); t.textContent=msg; t.classList.add('show');
+    setTimeout(()=>t.classList.remove('show'),1800);
+  }
+
+  function goSummary(){
+    const ap=apiaries[currentApiary];
+    const byHoney=[...ap.hives].map(h=>({n:h.name,b:h.breed,v:h.harvest.reduce((s,x)=>s+x.honey,0)}));
+    const byPollen=[...ap.hives].map(h=>({n:h.name,b:h.breed,v:h.harvest.reduce((s,x)=>s+x.pollen,0)}));
+    renderRank('rank-honey', byPollen.map((p,i)=>({...byHoney[i]})), 'кг', byPollen);
+    renderRankPollen();
+    showScreen('summary','summary');
+  }
+
+  function renderRank(id, arr, unit, fallback){
+    // honey is 0 in demo (early season) — show a friendly note instead of empty bars
+    const el=$('#'+id);
+    el.innerHTML = '<p class="muted small" style="margin:2px 0 0;">Медосбор ещё не начался — в демо-данных пока только пыльца. К июлю здесь появится рейтинг по мёду.</p>';
+  }
+  function renderRankPollen(){
+    const ap=apiaries[currentApiary];
+    const arr=[...ap.hives].map(h=>({n:h.name,b:h.breed,v:h.harvest.reduce((s,x)=>s+x.pollen,0)})).sort((a,b)=>b.v-a.v);
+    const max=Math.max(...arr.map(a=>a.v),0.01);
+    const el=$('#rank-pollen'); el.innerHTML='';
+    arr.forEach(a=>{
+      const row=document.createElement('div');
+      row.className='rank-row';
+      row.innerHTML='<div class="rk-top"><span class="rk-name">'+a.n+'<small>'+a.b+'</small></span>'+
+        '<span class="rk-val">'+a.v.toFixed(1)+' кг</span></div>'+
+        '<div class="rk-bar"><div class="rk-fill" style="width:'+(a.v/max*100)+'%"></div></div>';
+      el.appendChild(row);
+    });
+  }
+
+  function renderApiaryCards(){
+    const wrap=$('#apiary-cards'); wrap.innerHTML='';
+    apiaries.forEach((ap,i)=>{
+      const card=document.createElement('div');
+      card.className='map-card';
+      card.onclick=()=>selectApiary(i);
+      card.innerHTML='<div><div class="mc-name">'+ap.name+'</div><div class="mc-geo">◉ '+ap.geo+'</div></div>'+
+        '<div class="mc-count">'+ap.hives.length+' семьи</div>';
+      wrap.appendChild(card);
+    });
+  }
+  function goMap(){ renderApiaryCards(); showScreen('map','map'); }
+  function selectApiary(i){ currentApiary=i; goHives(); }
+
+  function tickClock(){
+    const n=new Date();
+    $$('.status-clock').forEach(el=>el.textContent=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0'));
+  }
+  tickClock(); setInterval(tickClock,30000);
+  renderHives();
+</script>
+</body>
+</html>
